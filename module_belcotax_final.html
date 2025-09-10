@@ -1,0 +1,146 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Module de calcul Belcotax</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 40px; background: #f4f6f9; }
+    h2 { color: #2e7d32; }
+    .container { background: #fff; padding: 20px; border-radius: 10px; max-width: 1000px; margin: auto; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
+    label { display: block; margin-top: 15px; font-weight: bold; }
+    input, select { padding: 8px; margin-top: 5px; width: 100%; border-radius: 6px; border: 1px solid #ccc; }
+    table { margin-top: 20px; width: 100%; border-collapse: collapse; }
+    th, td { padding: 10px; border: 1px solid #ccc; text-align: right; }
+    th { background: #2e7d32; color: white; }
+    .explicatif { margin-top: 30px; background: #e8f5e9; padding: 15px; border-radius: 10px; }
+    .explicatif h3 { margin-top: 0; color: #2e7d32; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Module de calcul Belcotax</h2>
+
+    <label for="annee">Choisir l'année :</label>
+    <select id="annee" onchange="calculer()">
+      <option value="2021">2021</option>
+      <option value="2022" selected>2022</option>
+      <option value="2023">2023</option>
+      <option value="2024">2024</option>
+    </select>
+
+    <label for="rde">Montant net RDE (€):</label>
+    <input type="number" id="rde" step="0.01" oninput="calculer()">
+
+    <label for="benef">Montant des Bénéfices (€):</label>
+    <input type="number" id="benef" step="0.01" oninput="calculer()">
+
+    <label for="profits">Montant des Profits (€):</label>
+    <input type="number" id="profits" step="0.01" oninput="calculer()">
+
+    <div id="resultats"></div>
+    <div class="explicatif" id="explicatif"></div>
+  </div>
+
+  <script>
+    const regles = {
+      2021: {
+        rde: { max: 2590 },
+        benef: { max: 4920 },
+        profits: { seuilsNet: [4456.25, 10018.25, 17855.75, 66218.33], brut: [6250,12430,20680], max: 4320,
+                   paliers: "28,7% jusqu’à 6250 €, 10% de 6250 à 12430 €, 5% de 12430 à 20680 €, 3% au-delà de 20680 €" }
+      },
+      2022: {
+        rde: { max: 2660 },
+        benef: { max: 5040 },
+        profits: { seuilsNet: [4570.33, 10258.33, 18295.33, 67937.66], brut: [6410,12730,21190], max: 4430,
+                   paliers: "28,7% jusqu’à 6410 €, 10% de 6410 à 12730 €, 5% de 12730 à 21190 €, 3% au-delà de 21190 €" }
+      },
+      2023: {
+        rde: { max: 2910 },
+        benef: { max: 5520 },
+        profits: { seuilsNet: [5005.26, 11242.26, 20048.76, 74328.67], brut: [7020,13950,23220], max: 4850,
+                   paliers: "28,7% jusqu’à 7020 €, 10% de 7020 à 13950 €, 5% de 13950 à 23220 €, 3% au-delà de 23220 €" }
+      },
+      2024: {
+        rde: { max: 3030 },
+        benef: { max: 5750 },
+        profits: { seuilsNet: [5212.03, 11701.03, 20859.03, 77410.87], brut: [7310,14520,24160], max: 5050,
+                   paliers: "28,7% jusqu’à 7310 €, 10% de 7310 à 14520 €, 5% de 14520 à 24160 €, 3% au-delà de 24160 €" }
+      }
+    };
+
+    function roundDown(value, decimals) {
+      let factor = Math.pow(10, decimals);
+      return Math.floor(value * factor) / factor;
+    }
+
+    function calculerRDE(montant, annee) {
+      if (montant <= 0) return { brut: null, charge: null };
+      let charge = roundDown((montant/0.97)*0.03, 2);
+      let chargeFinale = Math.min(charge, regles[annee].rde.max);
+      return { brut: montant + chargeFinale, charge: chargeFinale };
+    }
+
+    function calculerBenef(montant, annee) {
+      if (montant <= 0) return { brut: null, charge: null };
+      let charge = roundDown((montant/0.7)*0.3, 2);
+      let chargeFinale = Math.min(charge, regles[annee].benef.max);
+      return { brut: montant + chargeFinale, charge: chargeFinale };
+    }
+
+    function calculerProfits(montant, annee) {
+      if (montant <= 0) return { brut: null, charge: null };
+
+      let r = regles[annee].profits;
+      let net = montant;
+      let charge = 0;
+
+      if (net <= r.seuilsNet[0]) {
+        charge = roundDown((net/0.713)-net,2);
+      } else if (net > r.seuilsNet[0] && net <= r.seuilsNet[1]) {
+        charge = roundDown((r.brut[0]*0.287) + ((net-r.seuilsNet[0])/0.9)*0.1,2);
+      } else if (net > r.seuilsNet[1] && net <= r.seuilsNet[2]) {
+        charge = roundDown((r.brut[0]*0.287) + ((r.brut[1]-r.brut[0])*0.1) + ((net-r.seuilsNet[1])/0.95)*0.05,2);
+      } else if (net > r.seuilsNet[2] && net <= r.seuilsNet[3]) {
+        charge = roundDown((r.brut[0]*0.287) + ((r.brut[1]-r.brut[0])*0.1) + ((r.brut[2]-r.brut[1])*0.05) + ((net-r.seuilsNet[2])/0.97)*0.03,2);
+      } else {
+        charge = r.max; // au-delà du plafond
+      }
+
+      let chargeFinale = Math.min(charge, r.max);
+      return { brut: net + chargeFinale, charge: chargeFinale };
+    }
+
+    function calculer() {
+      const annee = document.getElementById("annee").value;
+      const rde = parseFloat(document.getElementById("rde").value) || 0;
+      const benef = parseFloat(document.getElementById("benef").value) || 0;
+      const profits = parseFloat(document.getElementById("profits").value) || 0;
+
+      let resRDE = calculerRDE(rde, annee);
+      let resBenef = calculerBenef(benef, annee);
+      let resProfits = calculerProfits(profits, annee);
+
+      let html = "<h3>Résultats ("+annee+")</h3><table><tr><th>Type</th><th>Montant saisi (net)</th><th>Charges prof. forfaitaires</th><th>Montant brut théorique</th></tr>";
+      if (resRDE.brut !== null) html += `<tr><td>RDE</td><td>${rde.toFixed(2)} €</td><td>${resRDE.charge.toFixed(2)} €</td><td>${resRDE.brut.toFixed(2)} €</td></tr>`;
+      if (resBenef.brut !== null) html += `<tr><td>Bénéfices</td><td>${benef.toFixed(2)} €</td><td>${resBenef.charge.toFixed(2)} €</td><td>${resBenef.brut.toFixed(2)} €</td></tr>`;
+      if (resProfits.brut !== null) html += `<tr><td>Profits</td><td>${profits.toFixed(2)} €</td><td>${resProfits.charge.toFixed(2)} €</td><td>${resProfits.brut.toFixed(2)} €</td></tr>`;
+      html += "</table>";
+
+      document.getElementById("resultats").innerHTML = html;
+
+      // Tableau explicatif
+      let r = regles[annee];
+      let exp = `<h3>Plafonds appliqués (${annee})</h3>
+                 <table>
+                   <tr><th>Type de revenu</th><th>Plafond charges forfaitaires</th><th>Détails</th></tr>
+                   <tr><td>RDE</td><td>${r.rde.max} €</td><td>3% du brut</td></tr>
+                   <tr><td>Bénéfices</td><td>${r.benef.max} €</td><td>30% du brut</td></tr>
+                   <tr><td>Profits</td><td>${r.profits.max} €</td><td>${r.profits.paliers}</td></tr>
+                 </table>`;
+      document.getElementById("explicatif").innerHTML = exp;
+    }
+  </script>
+</body>
+</html>
